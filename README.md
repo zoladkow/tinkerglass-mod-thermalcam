@@ -4,6 +4,8 @@ A [tinkerglass](https://github.com/tinkerglass-org/tinkerglass) mod for the DJI 
 goggles. A Topdon TM033 USB-C thermal camera fills the screen, with its readings at the top and a control panel at the
 bottom. It does not overlay the drone's video.
 
+![A hand in the Ironbow palette, with the hottest, coldest and middle readings above it](screenshots/view.png)
+
 **Status: beta.** 0.4.1 worked on one pair of goggles (firmware 01.00.0900).
 
 **Not for flying.** DJI's interface and its warnings are hidden while the view is open. It does not notice a drone that
