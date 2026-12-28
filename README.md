@@ -6,6 +6,8 @@ bottom. It does not overlay the drone's video.
 
 ![A hand in the Ironbow palette, with the hottest, coldest and middle readings above it](screenshots/view.png)
 
+https://github.com/user-attachments/assets/c9c204d0-1968-422b-91fa-72177e1adab5
+
 **Status: beta.** 0.4.1 worked on one pair of goggles (firmware 01.00.0900).
 
 **Made for one camera.** It was written for and tested with the Topdon TM033, sold as **Ampbank M192**, and does not work
