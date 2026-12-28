@@ -1,0 +1,36 @@
+view/camera.c takes two things from GoggleCam's V4L2 capture (gogglecam/src/uvc/v4l2_capture.c in
+https://github.com/LAP87/tinkerglass-mod-gogglecam, v0.1.9): the Goggles N3's 344-byte v4l2_format, and
+finding a USB camera's node among the goggles' own cameras.
+
+MIT License
+
+Copyright (c) 2026 LAP87 and GoggleCam contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+ui/hook.c is based on ui/hook.c of the tinkerglass mod "DVR Audio"
+(https://github.com/zoladkow/tinkerglass-mod-dvraudio, AGPL-3.0-or-later), whose way to DJI's idle
+manager is from the mod "qol" (https://github.com/tinkerglass-org/tinkerglass-mod-qol, AGPL-3.0-or-later).
+
+ui/record.c is based on record.c of the tinkerglass mod "Analog"
+(https://github.com/tinkerglass-org/tinkerglass-mod-analog, AGPL-3.0-or-later) and mod/record_hook.c of GoggleCam
+(https://github.com/LAP87/tinkerglass-mod-gogglecam, AGPL-3.0-or-later).
+
+This mod is built against the tinkerglass mod SDK headers and UI library, which are part of tinkerglass
+(AGPL-3.0-or-later; see NOTICE and LICENSE).

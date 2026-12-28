@@ -1,0 +1,182 @@
+{
+  "$schema": "https://tinkerglass.org/contract/mod.schema.json",
+  "schema": 3,
+  "platforms": {
+    "zv300": "1.0.900"
+  },
+  "sdk": "^1.9.0",
+  "id": "zoladkow_thermalcam",
+  "name": "Thermal Camera",
+  "version": "0.4.4",
+  "summary": "Turns the goggles into thermal vision goggles, with a USB-C thermal camera.",
+  "description": "Shows a Topdon TM033 USB-C thermal camera full screen on the goggles: palettes, automatic or locked range, markers on the hottest and coldest place, freeze, rotation, mirroring, and video on the SD card with DJI's recorder. Its readings are in degrees Celsius or Fahrenheit, estimates, good to about 3 to 5 °C on dull surfaces. Not for flying: DJI's interface and its warnings are hidden while it is open.",
+  "authors": [
+    {
+      "name": "zoladkow",
+      "github": "https://github.com/zoladkow"
+    }
+  ],
+  "license": "AGPL-3.0-or-later",
+  "maturity": "beta",
+  "default": false,
+  "requires": {
+    "core.display": "^1.2.0"
+  },
+  "capabilities": [
+    "reads a USB thermal camera (2bdf:0102) through the kernel's uvcvideo driver, with standard video calls only",
+    "shows it on the video plane, with DJI's interface hidden, and takes the buttons while it is open",
+    "keeps DJI's idle manager awake while it is open, without a camera for at most 5 minutes",
+    "starts and stops DJI's own recorder when asked to in the view; meanwhile sets its frame rate to 59.94 and its source to the display, then gives back what DJI had"
+  ],
+  "build": {
+    "preload": {
+      "src": [
+        "ui/hook.c",
+        "ui/record.c"
+      ]
+    },
+    "bins": {
+      "view": {
+        "src": [
+          "view/main.c",
+          "view/camera.c",
+          "view/thermal.c"
+        ],
+        "use": [
+          "ui"
+        ],
+        "libs": [
+          "m"
+        ],
+        "cflags": [
+          "-O3"
+        ]
+      }
+    }
+  },
+  "assets": [
+    "assets/icon.rgba"
+  ],
+  "config": {
+    "palette": {
+      "type": "enum",
+      "label": "Palette",
+      "default": "White hot",
+      "options": [
+        "White hot",
+        "Black hot",
+        "Ironbow",
+        "Rainbow",
+        "Hot spots"
+      ],
+      "live": true,
+      "help": "Left and Right change it in the view. Applies when the view is next opened."
+    },
+    "view": {
+      "type": "enum",
+      "label": "View",
+      "default": "Fit",
+      "options": [
+        "Fit",
+        "Fill",
+        "Stretch"
+      ],
+      "live": true,
+      "help": "Fit shows the whole square picture. Fill uses the whole screen and leaves out 44 % of it, at the top and bottom. Stretch shows all of it on the whole screen, too wide. Applies when the view is next opened."
+    },
+    "smooth": {
+      "type": "bool",
+      "label": "Smoothing",
+      "default": true,
+      "live": true,
+      "help": "Off shows the sensor's 96x96 pixels. Applies when the view is next opened."
+    },
+    "rotate": {
+      "type": "enum",
+      "label": "Rotate",
+      "default": "0",
+      "options": [
+        "0",
+        "90",
+        "180",
+        "270"
+      ],
+      "live": true,
+      "help": "Clockwise, for how the camera is mounted. Applies when the view is next opened."
+    },
+    "mirror": {
+      "type": "bool",
+      "label": "Mirror",
+      "default": false,
+      "live": true,
+      "help": "For a camera that shows left and right swapped. Applies when the view is next opened."
+    },
+    "markers": {
+      "type": "enum",
+      "label": "Markers",
+      "default": "Slow",
+      "options": [
+        "Off",
+        "Fast",
+        "Slow"
+      ],
+      "live": true,
+      "help": "Crosses on the hottest and the coldest place and the middle. Slow averages longer: they and the readings are steadier. Applies when the view is next opened."
+    },
+    "unit": {
+      "type": "enum",
+      "label": "Readings",
+      "default": "Celsius",
+      "options": [
+        "Raw",
+        "Celsius",
+        "Fahrenheit"
+      ],
+      "live": true,
+      "help": "Degrees are estimates, good to about 3 to 5 °C between -30 and 110 °C on dull surfaces; shiny ones read wrong. Raw shows the camera's own values, without its drift. Applies when the view is next opened."
+    },
+    "raw_0": {
+      "type": "int",
+      "label": "Water freezing point",
+      "default": 4460,
+      "min": 0,
+      "max": 20000,
+      "step": 10,
+      "live": true,
+      "help": "To fit the degrees to your camera: let it run for 10 minutes, set Readings to Raw, point it at well-stirred ice water and enter MID here. Applies when the view is next opened."
+    },
+    "raw_100": {
+      "type": "int",
+      "label": "Water boiling point",
+      "default": 8130,
+      "min": 0,
+      "max": 20000,
+      "step": 10,
+      "live": true,
+      "help": "The same with boiling water, past its steam. Must be at least 100 more than the freezing point, or neither is used. Applies when the view is next opened."
+    }
+  },
+  "home": {
+    "glyph": "display",
+    "idle": "Off",
+    "hint": "Plug in the thermal camera and open it"
+  },
+  "page": {
+    "status": true
+  },
+  "links": {
+    "source": "https://github.com/zoladkow/tinkerglass-mod-thermalcam",
+    "issues": "https://github.com/zoladkow/tinkerglass-mod-thermalcam/issues"
+  },
+  "menu": [
+    {
+      "label": "Thermal Camera",
+      "subtitle": "Thermal vision, full screen",
+      "icon": "assets/icon.rgba",
+      "run": "view",
+      "kind": "app",
+      "page_label": "Open",
+      "priority": 420
+    }
+  ]
+}
