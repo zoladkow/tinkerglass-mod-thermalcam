@@ -52,7 +52,8 @@ camera they may sleep after 5 minutes.
 ## How it works
 
 `view` reads the camera's 96x200 mode through the kernel's `uvcvideo` driver: raw 16-bit values, 25 times a second. It
-does the range, palettes and scaling itself and draws with tinkerglass's UI toolkit. It uses standard video calls only
+does the range, palettes and scaling itself and draws with tinkerglass's UI toolkit,
+a copy with a faster conversion ([toolkit](toolkit/README.md)). It uses standard video calls only
 and never touches the camera's vendor controls. `ui/hook.c` runs in DJI's UI and keeps its idle manager awake;
 `ui/record.c` there starts and stops DJI's recorder. For a recording it sets the recorder's frame rate to the panel's 59.94 Hz
 and its source to the display, and gives back what DJI had.

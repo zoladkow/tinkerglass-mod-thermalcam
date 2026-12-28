@@ -16,14 +16,14 @@ const { after, before, test } = linuxC;
 const REPO = process.cwd(), MOD = resolve(REPO, "mods-external/thermalcam"), TMP = tmpDir("thermalcam-");
 const REC = process.env.THERMAL_SAMPLES ? join(process.env.THERMAL_SAMPLES, "96x200-10frames.yuyv") : "";
 const skip = REC && existsSync(REC) ? false : "THERMAL_SAMPLES is not set";
-const ui = join(REPO, "device/lib/ui"), common = join(REPO, "device/runtime/common");
+const ui = join(REPO, "device/lib/ui"), kit = join(MOD, "toolkit"), common = join(REPO, "device/runtime/common");
 
 before(() => {
   const cc = (...a: string[]) => execFileSync("cc", ["-O2", "-Wall", "-Wextra", "-Werror", "-Wno-format-truncation", "-std=gnu11", "-DTG_HOST",
-    ...[join(REPO, "device/sdk"), common, ui].flatMap((d) => ["-I", d]), ...a], { stdio: "inherit" });
+    ...[join(REPO, "device/sdk"), common, kit].flatMap((d) => ["-I", d]), ...a], { stdio: "inherit" });
   cc("-fsanitize=address,undefined", "-o", join(TMP, "unit"), join(MOD, "test/thermal_test.c"), join(MOD, "view/thermal.c"), join(MOD, "view/camera.c"), "-lm", "-lpthread");
   cc("-o", join(TMP, "view"), ...["main.c", "camera.c", "thermal.c"].map((f) => join(MOD, "view", f)),
-    join(ui, "ui.c"), join(ui, "draw.c"), join(common, "tgc.c"), "-lm", "-lpthread");
+    join(kit, "ui.c"), join(kit, "draw.c"), join(kit, "tgc.c"), "-lm", "-lpthread");
   cc("-rdynamic", "-o", join(TMP, "hook"), join(MOD, "test/hook_driver.c"), join(MOD, "ui/hook.c"), join(MOD, "ui/record.c"), "-ldl", "-lpthread");
 });
 after(() => rmSync(TMP, { recursive: true, force: true }));

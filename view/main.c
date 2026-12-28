@@ -21,8 +21,8 @@
 #include "camera.h"
 #include "../ui/record.h"
 #include "tg_status.h"
-#include "tg_ui.h"
-#include "tgc.h"
+#include "../toolkit/tg_ui.h"
+#include "../toolkit/tgc.h"
 #include "thermal.h"
 
 #define MOD "zoladkow_thermalcam"

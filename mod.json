@@ -40,12 +40,13 @@
         "src": [
           "view/main.c",
           "view/camera.c",
-          "view/thermal.c"
-        ],
-        "use": [
-          "ui"
+          "view/thermal.c",
+          "toolkit/ui.c",
+          "toolkit/draw.c",
+          "toolkit/tgc.c"
         ],
         "libs": [
+          "dl",
           "m"
         ],
         "cflags": [

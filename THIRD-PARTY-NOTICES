@@ -32,5 +32,8 @@ ui/record.c is based on record.c of the tinkerglass mod "Analog"
 (https://github.com/tinkerglass-org/tinkerglass-mod-analog, AGPL-3.0-or-later) and mod/record_hook.c of GoggleCam
 (https://github.com/LAP87/tinkerglass-mod-gogglecam, AGPL-3.0-or-later).
 
-This mod is built against the tinkerglass mod SDK headers and UI library, which are part of tinkerglass
-(AGPL-3.0-or-later; see NOTICE and LICENSE).
+toolkit/ is tinkerglass's UI toolkit (https://github.com/tinkerglass-org/tinkerglass, device/lib/ui) with the changes of
+its pull request #333 by juliensnz, AGPL-3.0-or-later; see toolkit/README.md.
+
+This mod is built against the tinkerglass mod SDK headers, which are part of tinkerglass (AGPL-3.0-or-later; see
+NOTICE and LICENSE).
