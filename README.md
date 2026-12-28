@@ -8,6 +8,15 @@ bottom. It does not overlay the drone's video.
 
 **Status: beta.** 0.4.1 worked on one pair of goggles (firmware 01.00.0900).
 
+**Made for one camera.** It was written for and tested with the Topdon TM033, sold as **Ampbank M192**, and does not work
+with other models: it stays on "Plug in the thermal camera".
+
+| | |
+|---|---|
+| USB ID | `2bdf:0106` when plugged in, then `2bdf:0102` ("Camera Camera") after 3 to 4 seconds; device version 4.09 |
+| Video | USB Video Class, YUYV, 25 pictures a second |
+| Mode used | 96x200: 96x96 raw 16-bit values, 4 rows of metadata, then the camera's own picture |
+
 **Not for flying.** DJI's interface and its warnings are hidden while the view is open. It does not notice a drone that
 is switched on meanwhile.
 
