@@ -30,7 +30,9 @@
 #define REOPEN_MS 500
 #define PANEL_MS 10000
 #define SAVE_MS 1500                    /* after the last change: the settings are on flash */
-#define WAIT_AWAKE_MS 300000            /* without a camera the goggles may sleep after this */
+#ifndef WAIT_AWAKE_MS                   /* the test's is shorter */
+#define WAIT_AWAKE_MS 300000            /* without a picture the goggles may sleep after this */
+#endif
 #define REPORT_MS 30000
 
 #define C_TEXT   0xffffffffu
@@ -127,6 +129,12 @@ static int rec_step(void) {
         if (why) { rec_note(why); rec_want(0); return 1; }
     }
     return was != g_rec.since;
+}
+
+static int aircraft(void) {
+    char p[TGC_PATH_MAX], s[8] = "";
+    const char *dir = getenv("TG_RUN_DIR");
+    return dir && tgc_read(tgc_join(p, sizeof p, dir, AIRCRAFT_STATE), s, sizeof s) >= 0 && s[0] == '1';
 }
 
 /* ---- drawing ---- */
@@ -276,7 +284,7 @@ int main(void) {
     char why[96] = "", logged[96] = "";
     int have = 0, panel = 0, sel = 0, dirty = 1, battery = -1, lut_of = -1, bad = 0;
     const int64_t begun = tgc_mono_ms();
-    int64_t last_frame = begun, reopen = 0, last_key = 0, save_at = 0, next_battery = 0, next_rec = 0;
+    int64_t last_frame = begun, last_good = begun, reopen = 0, last_key = 0, save_at = 0, next_battery = 0, next_rec = 0;
     int64_t rep_at = begun, fps_at = begun, spent = 0, worst = 0, drawing = 0;
     int rep_n = 0, fps_n = 0, sides = -1;
     double fps = 0;
@@ -319,7 +327,11 @@ int main(void) {
         }
         if (panel && now - last_key > PANEL_MS) { panel = 0; dirty = 1; }
         if (save_at && now >= save_at) { settings_save(); save_at = 0; }
-        if (now >= next_rec) { next_rec = now + 250; if (rec_step()) dirty = 1; }
+        if (now >= next_rec) {
+            next_rec = now + 250;
+            if (rec_step()) dirty = 1;
+            if (aircraft()) { tgc_log('I', MOD, "closing: an aircraft is connected"); break; }
+        }
         if (g_rec.note && now > g_rec.note_until) { g_rec.note = NULL; sides = -1; dirty = 1; }
         if (now >= next_battery) {
             int soc, charging, temp;
@@ -344,7 +356,7 @@ int main(void) {
             if (r > 0) {
                 static th_image next;
                 if (th_decode(in, n, g_set[T_ROTATE], g_set[T_MIRROR], &next) == 0) {
-                    last_frame = now;
+                    last_frame = last_good = now;
                     fps_n++;
                     if (!g_set[T_FREEZE] || !have) {
                         im = next;
@@ -376,8 +388,11 @@ int main(void) {
         if (now - fps_at >= 1000) { fps = fps_n * 1000.0 / (double)(now - fps_at); fps_n = 0; fps_at = now; if (have) dirty = 1; }
 
         if (have) status("green", "Live", "OK: settings, Left/Right: palette");
-        else if (*why) status("amber", "Camera does not start", why);
-        else status(now - last_frame > WAIT_AWAKE_MS ? "grey" : "amber", "Waiting", "Plug in the thermal camera");
+        else {                          /* last_good, not last_frame: a camera that opens but gives no picture counts as none */
+            const char *tone = now - last_good > WAIT_AWAKE_MS ? "grey" : "amber";
+            if (*why) status(tone, "Camera does not start", why);
+            else status(tone, "Waiting", "Plug in the thermal camera");
+        }
 
         if (!dirty) continue;
         dirty = 0;

@@ -22,8 +22,9 @@ before(() => {
   const cc = (...a: string[]) => execFileSync("cc", ["-O2", "-Wall", "-Wextra", "-Werror", "-Wno-format-truncation", "-std=gnu11", "-DTG_HOST",
     ...[join(REPO, "device/sdk"), common, kit].flatMap((d) => ["-I", d]), ...a], { stdio: "inherit" });
   cc("-fsanitize=address,undefined", "-o", join(TMP, "unit"), join(MOD, "test/thermal_test.c"), join(MOD, "view/thermal.c"), join(MOD, "view/camera.c"), "-lm", "-lpthread");
-  cc("-o", join(TMP, "view"), ...["main.c", "camera.c", "thermal.c"].map((f) => join(MOD, "view", f)),
-    join(kit, "ui.c"), join(kit, "draw.c"), join(kit, "tgc.c"), "-lm", "-lpthread");
+  for (const [name, ...flags] of [["view"], ["view-sleepy", "-DWAIT_AWAKE_MS=1500"]])
+    cc("-o", join(TMP, name), ...flags, ...["main.c", "camera.c", "thermal.c"].map((f) => join(MOD, "view", f)),
+      join(kit, "ui.c"), join(kit, "draw.c"), join(kit, "tgc.c"), "-lm", "-lpthread");
   cc("-rdynamic", "-o", join(TMP, "hook"), join(MOD, "test/hook_driver.c"), join(MOD, "ui/hook.c"), join(MOD, "ui/record.c"), "-ldl", "-lpthread");
 });
 after(() => rmSync(TMP, { recursive: true, force: true }));
@@ -48,7 +49,7 @@ test("frames, readings, palettes, and the camera's node among others", { skip },
 });
 
 /** Runs the view; each key after its wait (ms). */
-async function view(name: string, keys: [number, string][], play = REC, act: Record<string, (run: string) => void> = {}, conf0 = "", dump = process.env.THERMAL_DUMP) {
+async function view(name: string, keys: [number, string][], play = REC, act: Record<string, (run: string) => void> = {}, conf0 = "", dump = process.env.THERMAL_DUMP, bin = "view") {
   const current = join(TMP, `${name}-current`), config = JSON.parse(readFileSync(join(MOD, "mod.json"), "utf8")).config;
   mkdirSync(current, { recursive: true });
   writeFileSync(join(current, "settings"), Object.entries<any>(config).map(([k, c]) =>      // as the installer writes it
@@ -58,7 +59,7 @@ async function view(name: string, keys: [number, string][], play = REC, act: Rec
   for (const d of [run, join(tg, "run/display"), join(tg, "log"), join(tg, "config")]) mkdirSync(d, { recursive: true });
   if (conf0) writeFileSync(join(tg, "config/zoladkow_thermalcam.conf"), conf0);
   if (dump) mkdirSync(dump, { recursive: true });
-  const p = spawn(join(TMP, "view"), [], { stdio: ["pipe", "inherit", "inherit"], env: { ...process.env, TG_ROOT: root, TG_CURRENT_DIR: current, TG_RUN_DIR: run,
+  const p = spawn(join(TMP, bin), [], { stdio: ["pipe", "inherit", "inherit"], env: { ...process.env, TG_ROOT: root, TG_CURRENT_DIR: current, TG_RUN_DIR: run,
     THERMAL_PLAY: play, TG_UI_KEYS: "-", TG_UI_FONTS: join(ui, "font"), TG_UI_DUMP: dump ? join(dump, `${name}-%03d.ppm`) : "" } });
   const exit = once(p, "exit");
   let status = "";
@@ -105,6 +106,33 @@ test("a marker that moves along the picture's edges leaves no trail beside it", 
 test("without a camera it says so and stays", { skip }, async () => {
   const { status } = await view("none", [[700, "OK"], [300, "BACK"]], "");
   assert.match(status, /tone=amber\nvalue=Waiting\n/);
+});
+
+test("a camera that opens but gives no picture lets the goggles sleep too", async () => {
+  const play = join(TMP, "broken.yuyv"), seen: string[] = [];
+  writeFileSync(play, Buffer.alloc(96 * 200 * 2 * 4));
+  const look = (run: string) => seen.push(readFileSync(join(run, "status"), "utf8").match(/^tone=(.*)$/m)![1]);
+  const { log } = await view("broken", [[700, "a"], [4000, "b"], [100, "BACK"]], play, { a: look, b: look }, "", undefined, "view-sleepy");
+  assert.deepEqual(seen, ["amber", "grey"]);
+  assert.match(log, /not a frame/);
+  assert.ok(log.match(/camera streaming/g)!.length > 1, "it was opened again meanwhile");
+});
+
+test("the view closes by itself when an aircraft connects", async () => {
+  const fly = (run: string) => writeFileSync(join(run, "aircraft"), "1");
+  const { log } = await view("aircraft", [[700, "fly"]], "", { fly });
+  assert.match(log, /closing: an aircraft is connected/);
+});
+
+test("the hook says when an aircraft connects, only while the view lives", async () => {
+  await recorder("", async (h) => {
+    const air = () => existsSync(join(h.run, "aircraft")) ? readFileSync(join(h.run, "aircraft"), "utf8")[0] : "";
+    const until = async (want: string) => { for (let i = 0; i < 40 && air() !== want; i++) await sleep(100); assert.equal(air(), want); };
+    await sleep(600);
+    assert.equal(air(), "");
+    writeFileSync(join(h.run, "drone"), ""); await until("1");
+    h.kill(); await until("0");
+  });
 });
 
 test("the goggles are kept awake while the view lives, not after it was killed, nor by a stale reason", async () => {
@@ -187,4 +215,13 @@ test("a recorder that refuses or never begins is reported and left as it was; a 
   assert.equal(refuse.at(-1), BACK);
   assert.equal(never.at(-1), BACK);
   assert.deepEqual(busy, ["rec 3 50/1 0"]);
+});
+
+test("a start that shows after it was given up is stopped, and one the UI never ran is called off", async () => {
+  const one = (how: string) => recorder(how, async (h) => { h.want("1"); await h.state(/^failed$/); h.want("0"); await sleep(8000); await h.state(/^idle$/); });
+  const [late, stuck] = await Promise.all([one("late"), one("stuck")]);
+  assert.equal(late.filter((x) => x.startsWith("rec 3")).length, 1);
+  assert.equal(late.at(-1), BACK);
+  assert.equal(stuck.filter((x) => /^rec [23]/.test(x)).length, 0);
+  assert.equal(stuck.at(-1), BACK);
 });

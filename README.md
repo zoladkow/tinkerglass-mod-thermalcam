@@ -20,8 +20,8 @@ with other models: it stays on "Plug in the thermal camera".
 | Video | USB Video Class, YUYV, 25 pictures a second |
 | Mode used | 96x200: 96x96 raw 16-bit values, 4 rows of metadata, then the camera's own picture |
 
-**Not for flying.** DJI's interface and its warnings are hidden while the view is open. It does not notice a drone that
-is switched on meanwhile.
+**Not for flying.** DJI's interface and its warnings are hidden while the view is open. When a
+drone connects, the view closes by itself and a recording ends; this is not yet tested with a drone.
 
 ## Using it
 
@@ -61,7 +61,10 @@ boiling water. Enter both in the mod's settings, **Water freezing point** and **
 model: a different model sends its picture in another way and needs code.
 
 The goggles are kept awake while the view is open, also when they are taken off: close it to save the battery. Without a
-camera they may sleep after 5 minutes.
+picture from the camera they may sleep after 5 minutes.
+
+**With GoggleCam installed**, switch its live preview off first: it opens the first USB camera it finds, so it can take the
+thermal camera.
 
 ## How it works
 

@@ -48,7 +48,8 @@ static char g_want[300], g_state[300], g_note[300];
 static struct { int rate, source; uint32_t num, den; int fails; } L;    /* lent: what DJI had */
 static enum { OFF, BEGIN, ON, END, OVER } g_phase;
 static int64_t g_at;
-static int g_answer;                    /* the UI thread's: 0 none yet, 1 done, -1 refused */
+static int g_answer;                    /* the UI thread's: 0 none yet, 2 starting, 1 done, -1 refused or called off */
+static int g_late, g_failed;            /* in END: a start may still show; it is reported as failed */
 
 static int64_t now_ms(void) { struct timespec t; clock_gettime(CLOCK_BOOTTIME, &t); return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000; }
 
@@ -138,6 +139,8 @@ static void give_back(void *rm) {
 
 /* UI thread, as DJI's own button */
 static void start_cb(void *rm) {
+    int none = 0;
+    if (!__atomic_compare_exchange_n(&g_answer, &none, 2, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return;     /* called off */
     const int r = R.start(rm);
     TG_LOG(H, r ? TG_WARN : TG_INFO, "recording: start: %d", r);
     __atomic_store_n(&g_answer, r ? -1 : 1, __ATOMIC_RELEASE);
@@ -148,6 +151,14 @@ static void stop_cb(void *rm) {
 }
 
 static void phase(int to, const char *state) { g_phase = to; g_at = now_ms(); tell(state); }
+
+/* `s`: idle means that the start has not shown yet, and may */
+static void end(void *rm, int s, int failed) {
+    g_late = s == IDLE;
+    g_failed = failed;
+    g_display->ui_post(stop_cb, rm);
+    phase(END, failed ? "failed" : "idle");
+}
 
 void record_step(int lives) {
     char t[64] = "";
@@ -166,27 +177,30 @@ void record_step(int lives) {
         if (g_display->ui_post(start_cb, rm) < 0) phase(OVER, "failed");
         return;
     case BEGIN: {
-        const int answer = __atomic_load_n(&g_answer, __ATOMIC_ACQUIRE);
-        if (!answer && in < START_MS) return;       /* not asked to stop before it was asked to start */
+        int answer = __atomic_load_n(&g_answer, __ATOMIC_ACQUIRE);
+        if ((!answer || answer == 2) && in < START_MS) return;      /* not asked to stop before it was asked to start */
+        if (!answer && __atomic_compare_exchange_n(&g_answer, &answer, -1, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+            TG_LOG(H, TG_WARN, "recording: DJI's UI does not answer: called off");
+            answer = -1;
+        }
         if (answer < 0) { phase(OVER, "failed"); return; }
-        if (!want) { g_display->ui_post(stop_cb, rm); phase(END, "idle"); return; }
+        if (!want) { end(rm, s, 0); return; }
         if (s == RECORDING) {
             snprintf(t, sizeof t, "recording %lld", (long long)now_ms());
             phase(ON, t);
             TG_LOG(H, TG_INFO, "recording: runs");
         } else if (in > START_MS) {
             TG_LOG(H, TG_WARN, "recording: did not begin (state %d)", s);
-            g_display->ui_post(stop_cb, rm);
-            phase(OVER, "failed");
+            end(rm, s, 1);
         }
         return;
     }
     case ON:
-        if (!want) { g_display->ui_post(stop_cb, rm); phase(END, "idle"); }
+        if (!want) end(rm, s, 0);
         else if (s == IDLE) { TG_LOG(H, TG_WARN, "recording: DJI ended it"); phase(OVER, "ended"); }
         return;
     case END:                           /* a start that shows late is stopped too */
-        if (s == IDLE && in > 1000) phase(OFF, "idle");
+        if (s == IDLE && in > (g_late ? START_MS : 1000)) { if (g_failed && want) phase(OVER, "failed"); else phase(OFF, "idle"); }
         else if (s != IDLE && in > STOP_AGAIN_MS) { g_display->ui_post(stop_cb, rm); g_at = now_ms(); }
         return;
     case OVER:

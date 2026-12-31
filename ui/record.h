@@ -10,6 +10,9 @@
 #define RECORD_WANT "rec-want"
 #define RECORD_STATE "rec-state"
 
+/* Also there, from ui/hook.c: "1" while an aircraft is connected. The view then closes: it hides DJI's warnings. */
+#define AIRCRAFT_STATE "aircraft"
+
 void record_init(const tg_host *host, const tg_display_api *display, const char *run_dir);
 void record_step(int view_lives);       /* the worker, about four times a second */
 #endif
