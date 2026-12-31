@@ -1,6 +1,6 @@
 /*
  * Thermal Camera's part in dji_glasses: starts DJI's recorder for the view (record.c), and keeps the
- * goggles awake while the picture is on, and tells the view when an aircraft connects. DJI's idle manager does not
+ * goggles awake while the picture is on, and has the view closed before DJI shows an aircraft's picture. DJI's idle manager does not
  * see the buttons an app gets: it starts its screen saver after 30 s and then sleeps, which cuts the camera's power
  * (seen with GoggleCam on 2026-12-28, N3 fw 01.00.0900).
  *
@@ -12,8 +12,11 @@
 #define _GNU_SOURCE
 #endif
 #include <pthread.h>
+#include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 #include "record.h"
 #include "tg.h"
@@ -73,13 +76,57 @@ static void aircraft_init(void) {
     if (!D.connected) TG_LOG(H, TG_WARN, "cannot tell when an aircraft connects");
 }
 
-static void aircraft_step(int lives) {
+static int g_coming;                    /* atomic: its picture is about to start */
+
+static void aircraft_tell(int is) {
+    static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
     static int told;
-    if (!D.connected) return;
-    if (lives) g_display->ui_post(aircraft_cb, NULL);
-    else __atomic_store_n(&g_connected, 0, __ATOMIC_RELEASE);       /* the next view asks anew */
-    const int is = __atomic_load_n(&g_connected, __ATOMIC_ACQUIRE);
+    pthread_mutex_lock(&mu);
     if (is != told && tg_status_store(g_air, is ? "1" : "0") == 0) told = is;
+    pthread_mutex_unlock(&mu);
+}
+
+static void aircraft_step(int lives) {
+    if (lives) { if (D.connected) g_display->ui_post(aircraft_cb, NULL); }
+    else {                              /* the next view asks anew */
+        __atomic_store_n(&g_connected, 0, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_coming, 0, __ATOMIC_RELEASE);
+    }
+    aircraft_tell(__atomic_load_n(&g_connected, __ATOMIC_ACQUIRE) || __atomic_load_n(&g_coming, __ATOMIC_ACQUIRE));
+}
+
+static int64_t mono_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000; }
+
+/* DJI's UI sends "start_sdr" when an aircraft connects, and its media service then takes the video plane. It tries
+ * once: finding the view there, it shows no picture until the aircraft connects again, and aborts when that one goes
+ * (N3 fw 01.00.1500, 2026-12-31). So the event waits here, on a worker thread of DJI's, until the view's process and
+ * with it its plane are gone. */
+#define CLOSE_MS 1500                   /* a view that hangs is killed then */
+#define GONE_MS 2000
+typedef int notify_fn(void *, uint16_t, int, int, int, const char *);
+__attribute__((visibility("default"))) notify_fn sysmode_scene_notify;
+static notify_fn *notify_real(void) { return (notify_fn *)tg_sym_next("sysmode_scene_notify", (void *)sysmode_scene_notify); }
+
+int sysmode_scene_notify(void *client, uint16_t host, int a, int b, int c, const char *event) {
+    notify_fn *real = notify_real();
+    if (event && !strcmp(event, "start_sdr") && g_status[0]) {
+        struct stat last = { 0 };
+        tg_status s;
+        if (tg_status_load(g_status, &last, &s) > 0 && s.pid > 1 && tg_status_writer_alive(&s)) {
+            const int64_t t0 = mono_ms();
+            int64_t in = 0;
+            int killed = 0;
+            __atomic_store_n(&g_coming, 1, __ATOMIC_RELEASE);
+            aircraft_tell(1);
+            while (tg_status_writer_alive(&s) && (in = mono_ms() - t0) < GONE_MS) {
+                if (in >= CLOSE_MS && !killed) { killed = 1; kill((pid_t)s.pid, SIGKILL); }
+                usleep(5000);
+            }
+            TG_LOG(H, killed ? TG_WARN : TG_INFO, "an aircraft connects: its picture waited %lld ms for the view%s",
+                   (long long)(mono_ms() - t0), killed ? ", which was killed" : "");
+        }
+    }
+    return real ? real(client, host, a, b, c, event) : -1;
 }
 
 /* the viewer lives; `awake`: and is not idle (view/main.c, status) */
@@ -98,6 +145,8 @@ static void *worker(void *arg) {
     g_display = H->service_get(TG_SERVICE_DISPLAY, 2);
     const int can = A.busy && g_display;
     TG_LOG(H, can ? TG_INFO : TG_WARN, can ? "ready" : "cannot keep the goggles awake");
+    void *next = (void *)notify_real();
+    TG_LOG(H, next ? TG_INFO : TG_ERROR, "DJI's sysmode_scene_notify: %p", next);
     if (!g_display) return NULL;
     aircraft_init();
     record_init(H, g_display, g_run);

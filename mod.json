@@ -26,7 +26,7 @@
     "reads a USB thermal camera (2bdf:0102) through the kernel's uvcvideo driver, with standard video calls only",
     "shows it on the video plane, with DJI's interface hidden, and takes the buttons while it is open",
     "keeps DJI's idle manager awake while it is open, without a picture from the camera for at most 5 minutes",
-    "asks DJI's UI whether an aircraft is connected while it is open, and then closes",
+    "asks DJI's UI whether an aircraft is connected while it is open, and then closes; DJI's start of the aircraft's picture waits for that, at most 2 seconds",
     "starts and stops DJI's own recorder when asked to in the view; meanwhile sets its frame rate to 59.94 and its source to the display, then gives back what DJI had"
   ],
   "build": {

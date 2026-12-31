@@ -1,7 +1,8 @@
 /* ui/hook.c with a pretended idle manager that falls asleep, and a pretended recorder. argv: the run folder, and what the
  * recorder does: "", "refuse" (its start), "never" (begins), "late" (begins after 10 s), "stuck" (the UI thread, for 10 s) or
- * "busy". The file "drone" there is a connected aircraft. Prints the idle state on each change; "rec" with
+ * "busy". The file "drone" there is a connected aircraft; "event" holds one that DJI's UI then sends (sysmode.c). Prints the idle state on each change; "rec" with
  * the recorder's state, rate and source, on each change. The file "full" in the run folder ends a recording. */
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -59,6 +60,22 @@ EXPORT int _ZN19MediaServiceManager13getStreamTypeEPi(void *o, int *t) { (void)o
 EXPORT _Bool _ZN19MediaServiceManager26setStreamTypeSynchronouslyEib(void *o, int t, _Bool save) { (void)o; if (!save) g_source = t; return 1; }
 static int path(int k, const char *m, char *o, int n) { (void)k; (void)m; return snprintf(o, (size_t)n, "%s", g_run); }
 static void lg(char l, const char *c, const char *f, ...) { (void)l; (void)c; (void)f; }
+int sysmode_scene_notify(void *client, uint16_t host, int a, int b, int c, const char *event);
+static void *sender(void *arg) {
+    char p[300], e[32];
+    (void)arg;
+    snprintf(p, sizeof p, "%s/event", g_run);
+    for (;; usleep(5000)) {
+        FILE *f = fopen(p, "r");
+        if (!f) continue;
+        const int n = fscanf(f, "%31s", e);
+        fclose(f);
+        if (n != 1) continue;
+        unlink(p);
+        printf("sent %d\n", sysmode_scene_notify(&g_rec, 0x1c00, 0, 3, 10, e));
+    }
+    return NULL;
+}
 int main(int argc, char **argv) {
     g_run = argv[1];
     if (argc > 2) g_how = argv[2];
@@ -67,6 +84,8 @@ int main(int argc, char **argv) {
     if (tg_mod_init(&h)) return 1;
     setvbuf(stdout, NULL, _IOLBF, 0);
     puts("init");
+    pthread_t t;
+    pthread_create(&t, NULL, sender, NULL);
     char full[300], now[80], last[80] = "";
     snprintf(full, sizeof full, "%s/full", g_run);
     for (int was = -1, n = 0;; n++, usleep(20000)) {

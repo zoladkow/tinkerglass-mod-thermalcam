@@ -267,6 +267,7 @@ static void change(int i, int dir) { g_set[i] = (g_set[i] + dir + CHOICE[i].n) %
 
 int main(void) {
     settings_load();
+    status("amber", "Opening", "");      /* before the video plane is taken: ui/hook.c finds this process by it */
     tg_ui *ui = tg_ui_open(MOD);
     if (!ui) {                          /* the toolkit has logged which */
         status("red", "Did not open", "The screen is in use: is a drone or another app on?");
@@ -284,7 +285,7 @@ int main(void) {
     char why[96] = "", logged[96] = "";
     int have = 0, panel = 0, sel = 0, dirty = 1, battery = -1, lut_of = -1, bad = 0;
     const int64_t begun = tgc_mono_ms();
-    int64_t last_frame = begun, last_good = begun, reopen = 0, last_key = 0, save_at = 0, next_battery = 0, next_rec = 0;
+    int64_t last_frame = begun, last_good = begun, reopen = 0, last_key = 0, save_at = 0, next_battery = 0, next_rec = 0, next_air = 0;
     int64_t rep_at = begun, fps_at = begun, spent = 0, worst = 0, drawing = 0;
     int rep_n = 0, fps_n = 0, sides = -1;
     double fps = 0;
@@ -330,6 +331,9 @@ int main(void) {
         if (now >= next_rec) {
             next_rec = now + 250;
             if (rec_step()) dirty = 1;
+        }
+        if (now >= next_air) {          /* its picture waits for this one to go (ui/hook.c) */
+            next_air = now + 20;
             if (aircraft()) { tgc_log('I', MOD, "closing: an aircraft is connected"); break; }
         }
         if (g_rec.note && now > g_rec.note_until) { g_rec.note = NULL; sides = -1; dirty = 1; }

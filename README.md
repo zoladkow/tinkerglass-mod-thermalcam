@@ -21,7 +21,8 @@ with other models: it stays on "Plug in the thermal camera".
 | Mode used | 96x200: 96x96 raw 16-bit values, 4 rows of metadata, then the camera's own picture |
 
 **Not for flying.** DJI's interface and its warnings are hidden while the view is open. When a
-drone connects, the view closes by itself and a recording ends; this is not yet tested with a drone.
+drone connects, the view closes by itself, a recording ends, and the drone's picture comes on; this is not yet tested
+with a drone.
 
 ## Using it
 

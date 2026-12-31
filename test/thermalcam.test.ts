@@ -25,7 +25,9 @@ before(() => {
   for (const [name, ...flags] of [["view"], ["view-sleepy", "-DWAIT_AWAKE_MS=1500"]])
     cc("-o", join(TMP, name), ...flags, ...["main.c", "camera.c", "thermal.c"].map((f) => join(MOD, "view", f)),
       join(kit, "ui.c"), join(kit, "draw.c"), join(kit, "tgc.c"), "-lm", "-lpthread");
-  cc("-rdynamic", "-o", join(TMP, "hook"), join(MOD, "test/hook_driver.c"), join(MOD, "ui/hook.c"), join(MOD, "ui/record.c"), "-ldl", "-lpthread");
+  cc("-shared", "-fPIC", "-o", join(TMP, "libsysmode.so"), join(MOD, "test/sysmode.c"));
+  cc("-rdynamic", "-o", join(TMP, "hook"), join(MOD, "test/hook_driver.c"), join(MOD, "ui/hook.c"), join(MOD, "ui/record.c"),
+    "-Wl,--no-as-needed", join(TMP, "libsysmode.so"), "-ldl", "-lpthread");
 });
 after(() => rmSync(TMP, { recursive: true, force: true }));
 
@@ -133,6 +135,42 @@ test("the hook says when an aircraft connects, only while the view lives", async
     writeFileSync(join(h.run, "drone"), ""); await until("1");
     h.kill(); await until("0");
   });
+});
+
+test("DJI's picture starts only after the view is gone, which is killed if it hangs; other events do not wait", async () => {
+  const one = async (name: string, script: string, event: string) => {
+    const run = join(TMP, `event-${name}`);
+    mkdirSync(run, { recursive: true });
+    const p = spawn(join(TMP, "hook"), [run], { stdio: ["ignore", "pipe", "inherit"] });
+    let out = "", viewer: ReturnType<typeof spawn> | undefined, gone = 0, sent = 0;
+    p.stdout.on("data", (d) => { out += d; if (!sent && out.includes("event ")) sent = performance.now(); });
+    try {
+      while (!out.includes("init")) await sleep(20);
+      if (script) {
+        viewer = spawn("sh", ["-c", script], { cwd: run });
+        viewer.on("exit", () => { gone = performance.now(); });
+        writeFileSync(join(run, "status"), `pid=${viewer.pid}\ntone=amber\nvalue=Opening\n`);
+      }
+      const t0 = performance.now();
+      writeFileSync(join(run, "event"), event);
+      for (let i = 0; i < 200 && !out.includes("sent "); i++) await sleep(20);
+      assert.match(out, new RegExp(`event 7168 0 3 10 ${event}\nsent 7\n`));
+      const alive = !!viewer && viewer.exitCode === null && viewer.signalCode === null;
+      if (viewer && !alive) {           // the next view is not told to close
+        const air = () => readFileSync(join(run, "aircraft"), "utf8");
+        for (let i = 0; i < 40 && air() !== "0"; i++) await sleep(50);
+        assert.equal(air(), "0");
+      }
+      return { ms: sent - t0, after: sent - gone, alive, signal: viewer?.signalCode };
+    } finally { viewer?.kill("SIGKILL"); p.kill("SIGKILL"); }
+  };
+  const [closes, hangs, none, stop] = await Promise.all([
+    one("closes", 'until [ "$(cat aircraft 2>/dev/null)" = 1 ]; do sleep 0.02; done; sleep 0.4', "start_sdr"),
+    one("hangs", "exec sleep 60", "start_sdr"), one("none", "", "start_sdr"), one("stop", "exec sleep 60", "stop_sdr")]);
+  assert.ok(closes.ms >= 400 && closes.ms < 1400 && closes.after > -50 && !closes.signal, JSON.stringify(closes));
+  assert.ok(hangs.ms >= 1450 && hangs.ms < 2300 && hangs.signal === "SIGKILL", JSON.stringify(hangs));
+  assert.ok(none.ms < 300, JSON.stringify(none));
+  assert.ok(stop.ms < 300 && stop.alive, JSON.stringify(stop));
 });
 
 test("the goggles are kept awake while the view lives, not after it was killed, nor by a stale reason", async () => {
