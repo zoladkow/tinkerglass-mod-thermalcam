@@ -2,12 +2,12 @@
   "$schema": "https://tinkerglass.org/contract/mod.schema.json",
   "schema": 3,
   "platforms": {
-    "zv300": "1.0.900"
+    "zv300": "1.0.900 || 1.0.1500"
   },
   "sdk": "^1.9.0",
   "id": "zoladkow_thermalcam",
   "name": "Thermal Camera",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "summary": "Turns the goggles into thermal vision goggles, with a USB-C thermal camera.",
   "description": "Shows a Topdon TM033 USB-C thermal camera full screen on the goggles: palettes, automatic or locked range, markers on the hottest and coldest place, freeze, rotation, mirroring, and video on the SD card with DJI's recorder. Its readings are in degrees Celsius or Fahrenheit, estimates, good to about 3 to 5 °C on dull surfaces. Not for flying: DJI's interface and its warnings are hidden while it is open.",
   "authors": [

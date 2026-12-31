@@ -8,7 +8,8 @@ bottom. It does not overlay the drone's video.
 
 https://github.com/user-attachments/assets/c9c204d0-1968-422b-91fa-72177e1adab5
 
-**Status: beta.** 0.4.1 worked on one pair of goggles (firmware 01.00.0900).
+**Status: beta.** 0.4.1 worked on one pair of goggles with firmware 01.00.0900, and 0.4.6 on the same pair with 01.00.1500,
+the video included.
 
 **Made for one camera.** It was written for and tested with the Topdon TM033, sold as **Ampbank M192**, and does not work
 with other models: it stays on "Plug in the thermal camera".
